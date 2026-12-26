@@ -140,12 +140,26 @@ function seed() {
 }
 const fresh = () => ({ v: 1, tpl: [STARTER(), BASIC()], active: 'ict', cfg: { maxRisk: 1, defRisk: 1, maxTrades: 3, maxDaily: 3, minRR: 2.5, tz: 'auto', sess: null }, plan: 'free', cloud: false, trades: [], rv: 3, draft: null, launch: {} });
 let S = fresh();
-try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S = Object.assign(fresh(), o); S.cfg = Object.assign(fresh().cfg, o.cfg || {}); } } catch (e) { storeOK = false; }
+const isObj = x => !!x && typeof x === 'object';
+const num = x => (Number.isFinite(+x) ? +x : 0), str = x => String(x == null ? '' : x);
+function clean(o) {
+  const n = Object.assign(fresh(), isObj(o) ? o : {});
+  n.tpl = (Array.isArray(n.tpl) ? n.tpl : []).filter(t => isObj(t) && Array.isArray(t.rules));
+  if (!n.tpl.length) n.tpl = fresh().tpl;
+  n.trades = (Array.isArray(n.trades) ? n.trades : []).filter(t => isObj(t) && Number.isFinite(t.ts)).map(t => Object.assign({}, t, {
+    risk: num(t.risk), entry: num(t.entry), sl: num(t.sl), tp: num(t.tp), rr: num(t.rr), pair: str(t.pair), note: str(t.note), dir: str(t.dir) || 'buy', sess: str(t.sess), tpl: str(t.tpl), id: str(t.id),
+    checks: (Array.isArray(t.checks) ? t.checks : []).filter(isObj),
+    shot: str(t.shot).startsWith('data:image/') ? t.shot : '' }));
+  if (!isObj(n.launch)) n.launch = {};
+  n.draft = null;
+  return n;
+}
+try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); const d = o && o.draft; S = clean(o); S.draft = d || null; S.cfg = Object.assign(fresh().cfg, o.cfg || {}); } } catch (e) { storeOK = false; }
 /* one-time update to the personal ICT FX checklist */
 if ((S.rv || 0) < 2) { const i = S.tpl.findIndex(t => t.id === 'ict'), st = STARTER(); if (i >= 0) S.tpl[i] = st; else S.tpl.unshift(st); S.cfg.minRR = 2.5; S.rv = 2; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 if (S.rv < 3) { S.trades = (S.trades || []).filter(t => !t.sample); S.draft = null; S.rv = 3; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 const syncSess = () => { sessTz = S.cfg.tz || 'auto'; sessCustom = S.cfg.sess || null; }; syncSess();
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { storeOK = false; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { storeOK = false; if (document.body) { const n = document.createElement('div'); n.className = 'toast'; n.textContent = 'Storage is full. Make a backup and remove screenshots.'; document.body.append(n); setTimeout(() => n.remove(), 4000); } } }
 const tplById = id => S.tpl.find(t => t.id === id) || S.tpl[0];
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -256,8 +270,7 @@ function vDash() {
       h('span', { class: 'badge' }, 'Min 1:' + cfg.minRR),
       h('span', { class: 'badge ' + (brokenToday ? 'amber' : 'lime') }, brokenToday + ' rule break' + (brokenToday === 1 ? '' : 's'))));
   const sess = h('section', { class: 'card' }, h('div', { class: 'row between' }, h('span', { class: 'eyebrow' }, 'Session'), h('span', { id: 'kzb', class: 'badge ' + (inKillzone(now) ? 'lime' : '') }, inKillzone(now) ? 'Killzone live' : 'Outside killzone')),
-    h('div', { class: 'sess' }, effSess(now).map(s => h('div', { 'data-k': s.k, class: activeSessions(now).some(a => a.k === s.k) ? 'act' : '' }, h('b', {}, s.n), h('span', {}, fmtH(s.s) + '-' + fmtH(s.e))))),
-    h('p', { class: 'msg mute' }, 'Times in ' + tzName() + '. Defaults follow ICT (New York time) and adjust for daylight saving. Change the zone or any hour in Setup.'));
+    h('div', { class: 'sess' }, effSess(now).map(s => h('div', { 'data-k': s.k, class: activeSessions(now).some(a => a.k === s.k) ? 'act' : '' }, h('b', {}, s.n), h('span', {}, fmtH(s.s) + '-' + fmtH(s.e))))));
   const cta = h('div', { class: 'list' },
     h('button', { class: 'btn ' + (locked ? 'amber' : 'primary'), style: 'min-height:62px;font-size:17px', onclick: startCheck }, icon('shield'), S.draft ? 'Resume trade check' : locked ? 'Start check (limit hit)' : 'Start new trade check'),
     h('button', { class: 'chip', style: 'justify-content:space-between;width:100%;gap:10px;font-size:12px;min-height:44px', onclick: () => go('rules') }, h('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0' }, tpl.name), h('span', { style: 'color:var(--dim);white-space:nowrap' }, tpl.rules.length + ' rules · ' + mustN + ' must')));
@@ -269,7 +282,7 @@ function vDash() {
     h('section', { class: 'card' }, h('div', { class: 'row between' }, h('span', { class: 'eyebrow' }, 'Discipline streak'), h('span', { class: 'badge lime' }, streak + ' clean in a row')),
       h('div', { class: 'list' }, recent.length ? recent.map(t => tradeCard(t, true)) : h('p', { class: 'mute-t' }, 'No trades logged yet.')),
       recent.length ? h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: () => go('journal') }, 'Open journal') : null),
-    sampleBanner(), foot()
+    sampleBanner()
   ];
 }
 
@@ -286,12 +299,12 @@ function gateIntro() {
 }
 function vCheck() {
   const d = S.draft;
-  if (!d) return [h('div', {}, h('h1', { class: 'h-title' }, 'Trade gate'), h('p', { class: 'h-sub' }, 'Prove the setup before you place the order.')), gateIntro(), foot()];
+  if (!d) return [h('div', {}, h('h1', { class: 'h-title' }, 'Trade gate'), h('p', { class: 'h-sub' }, 'Prove the setup before you place the order.')), gateIntro()];
   const labels = ['Setup', 'Plan', 'Rules', 'Verdict'];
   const head = h('div', { class: 'list' },
     h('div', { class: 'row between' }, h('h1', { class: 'h-title' }, labels[d.step]), h('span', { class: 'badge' }, 'Step ' + (d.step + 1) + ' / 4')),
     h('div', { class: 'stepper-top' }, labels.map((l, i) => h('button', { class: i === d.step ? 'cur' : i < d.step ? 'done' : '', disabled: i > (d.max || 0), onclick: () => setStep(i) }, l))));
-  return [head, [stepSetup, stepPlan, stepRules, stepVerdict][d.step](d), foot()];
+  return [head, [stepSetup, stepPlan, stepRules, stepVerdict][d.step](d)];
 }
 
 function stepSetup(d) {
@@ -455,7 +468,7 @@ function spark(vals) {
   const mn = Math.min(0, ...vals), mx = Math.max(0.5, ...vals), X = i => 4 + i * (w - 8) / (n - 1), Y = v => 6 + (mx - v) / (mx - mn) * (hgt - 12);
   const pts = vals.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ');
   const t = document.createElement('template');
-  t.innerHTML = `<svg viewBox="0 0 ${w} ${hgt}" width="100%" role="img" aria-label="Cumulative R curve" style="display:block"><line x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--line2)" stroke-dasharray="3 4"/><polygon points="${X(0)},${Y(0)} ${pts} ${X(n - 1)},${Y(0)}" style="fill:var(--lime-soft);stroke:none"/><polyline points="${pts}" fill="none" style="stroke:var(--lime)" stroke-width="2" stroke-linejoin="round"/><circle cx="${X(n - 1)}" cy="${Y(vals[n - 1])}" r="3.5" style="fill:var(--lime)"/></svg>`;
+  t.innerHTML = `<svg viewBox="0 0 ${w} ${hgt}" width="100%" role="img" aria-label="Cumulative R curve" style="display:block"><line x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--line2)" stroke-dasharray="3 4"/><polygon points="${X(0)},${Y(0)} ${pts} ${X(n - 1)},${Y(0)}" style="fill:var(--lime-soft);stroke:none"/><polyline points="${pts}" fill="none" style="stroke:var(--lime-text,var(--lime))" stroke-width="2" stroke-linejoin="round"/><circle cx="${X(n - 1)}" cy="${Y(vals[n - 1])}" r="3.5" style="fill:var(--lime)"/></svg>`;
   return t.content.firstChild;
 }
 function vJournal() {
@@ -479,8 +492,7 @@ function vJournal() {
     h('div', { class: 'grid2' }, stat('Pass rate', pc(st.passRate), 'trades with no rule break', 'lime-t'), stat('Rule adherence', pc(st.adherence), 'mandatory rules passed'), stat('Win rate', pc(st.win), 'closed wins vs losses'), stat('Trades', String(st.n), st.brk.length + ' rule-broken', st.brk.length ? 'amber-t' : '')),
     cmp, sampleBanner(),
     h('div', { class: 'chips' }, Object.keys(F).map(k => h('button', { class: 'chip' + (jFilter === k ? ' on' : ''), onclick: () => { jFilter = k; render(true); } }, F[k][0]))),
-    list.length ? groups.filter(g => g[0].length).map(g => h('section', { class: 'list' }, h('div', { class: 'row between' }, h('span', { class: 'eyebrow ' + g[2] }, g[1] + ' · ' + g[0].length)), g[0].map(t => tradeCard(t)))) : h('div', { class: 'card' }, h('p', { class: 'mute-t' }, S.trades.length ? 'No trades match this filter.' : 'Nothing logged yet. Run a trade check and approved entries appear here.'), h('button', { class: 'btn primary', onclick: startCheck }, 'Start trade check')),
-    foot()
+    list.length ? groups.filter(g => g[0].length).map(g => h('section', { class: 'list' }, h('div', { class: 'row between' }, h('span', { class: 'eyebrow ' + g[2] }, g[1] + ' · ' + g[0].length)), g[0].map(t => tradeCard(t)))) : h('div', { class: 'card' }, h('p', { class: 'mute-t' }, S.trades.length ? 'No trades match this filter.' : 'Nothing logged yet. Run a trade check and approved entries appear here.'), h('button', { class: 'btn primary', onclick: startCheck }, 'Start trade check'))
   ];
 }
 
@@ -521,8 +533,7 @@ function vRules() {
     h('div', { class: 'list' }, tpl.rules.length ? tpl.rules.map(ruleCard) : h('div', { class: 'card' }, h('p', { class: 'mute-t' }, 'No rules yet. Add your first one below.'))),
     h('section', { class: 'card' }, h('span', { class: 'eyebrow' }, 'Add a rule'), nl, nh,
       h('div', { class: 'row between' }, h('div', { class: 'row' }, nsw, h('span', { class: 'mono', style: 'font-size:12px;color:var(--mute)' }, 'Mandatory')), h('button', { class: 'btn sm primary', onclick: addRule }, icon('plus'), 'Add rule'))),
-    h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: e => { if (e.target.dataset.c !== '1') { e.target.dataset.c = '1'; e.target.textContent = 'Tap again to restore'; setTimeout(() => { e.target.dataset.c = ''; e.target.textContent = 'Restore ICT FX checklist'; }, 3000); return; } const s = STARTER(), i = S.tpl.findIndex(t => t.id === 'ict'); if (i >= 0) S.tpl[i] = s; else S.tpl.unshift(s); S.active = 'ict'; save(); render(true); toast('Starter template restored'); } }, 'Restore ICT FX checklist'),
-    foot()
+    h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: e => { if (e.target.dataset.c !== '1') { e.target.dataset.c = '1'; e.target.textContent = 'Tap again to restore'; setTimeout(() => { e.target.dataset.c = ''; e.target.textContent = 'Restore ICT FX checklist'; }, 3000); return; } const s = STARTER(), i = S.tpl.findIndex(t => t.id === 'ict'); if (i >= 0) S.tpl[i] = s; else S.tpl.unshift(s); S.active = 'ict'; save(); render(true); toast('Starter template restored'); } }, 'Restore ICT FX checklist')
   ];
 }
 
@@ -534,8 +545,8 @@ function numRow(label, hint, key, step, min, max, fmt) {
     h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'mini', 'aria-label': 'Decrease ' + label, onclick: () => set(S.cfg[key] - step) }, '-'), val, h('button', { class: 'mini', 'aria-label': 'Increase ' + label, onclick: () => set(S.cfg[key] + step) }, '+')));
 }
 function buildCSV() {
-  const q = v => { const s = String(v == null ? '' : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const txt = s => (/^[=+\-@]/.test(s) ? "'" + s : s);
+  const q = v => { let s = String(v == null ? '' : v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const txt = s => (/^[=+\-@\t\r]/.test(s) ? "'" + s : s);
   const head = ['id', 'date', 'time', 'pair', 'direction', 'risk_pct', 'entry', 'stop_loss', 'take_profit', 'rr', 'session', 'template', 'status', 'mandatory_passed', 'mandatory_total', 'adherence_pct', 'broken_rules', 'break_reasons', 'result', 'note'];
   const rows = S.trades.slice().sort((a, b) => a.ts - b.ts).map(t => { const m = t.checks.filter(c => c.must), bk = t.checks.filter(c => c.s === 'broken');
     return [t.id, dayKey(t.ts), fmtTime(t.ts), t.pair, t.dir, t.risk, t.entry, t.sl, t.tp, t.rr.toFixed(2), t.sess, txt(t.tpl), bk.length ? 'rule_broken' : 'clean', m.filter(c => c.s === 'pass').length, m.length, Math.round(adh(t) * 100), txt(bk.map(c => c.label).join('; ')), txt(bk.map(c => c.reason).join('; ')), t.res || 'open', txt(t.note || '')].map(q).join(','); });
@@ -551,23 +562,6 @@ function csvSheet(csv) {
     return [h('h2', { class: 'h-title', style: 'font-size:20px' }, 'Journal CSV'), h('p', { class: 'mute-t' }, 'Copy this into a file named journal.csv, or paste it into a spreadsheet.'), ta,
       h('div', { class: 'btns' }, h('button', { class: 'btn primary', onclick: () => { try { navigator.clipboard.writeText(csv).then(() => toast('CSV copied'), () => { ta.select(); toast('Press and hold to copy'); }); } catch (e) { ta.select(); } } }, icon('copy'), 'Copy'), h('button', { class: 'btn', onclick: close }, 'Close'))]; });
 }
-function paywall() {
-  openSheet(close => {
-    let yearly = true; const price = h('div', { class: 'big mono', style: 'font:italic 700 30px var(--f-display)' });
-    const per = () => { price.textContent = yearly ? '$39.99 / year' : '$4.99 / month'; };
-    const tg = h('div', { class: 'seg' }, ['Monthly', 'Yearly'].map(l => h('button', { 'data-y': l === 'Yearly' ? '1' : '', style: 'min-height:44px;font-size:14px', onclick: () => { yearly = l === 'Yearly'; sync(); } }, l)));
-    const sync = () => { [...tg.children].forEach(b => b.classList.toggle('on', (b.dataset.y === '1') === yearly)); per(); }; sync();
-    const row = (a, b, c) => h('tr', {}, h('td', {}, a), h('td', { class: 'mute-t' }, b), h('td', { class: 'lime-t' }, c));
-    return [h('div', { class: 'row' }, h('img', { src: ICON, alt: '', width: 44, height: 44, style: 'border-radius:10px' }), h('div', {}, h('h2', { class: 'h-title', style: 'font-size:22px' }, 'TickFx Pro'), h('p', { class: 'msg mute' }, 'Mockup. Billing is not connected.'))),
-      h('div', { style: 'overflow-x:auto' }, h('table', { class: 'tbl' }, h('thead', {}, h('tr', {}, h('th', {}, 'Feature'), h('th', {}, 'Free'), h('th', {}, 'Pro'))),
-        h('tbody', {}, row('Rule templates', '1', 'Unlimited'), row('Journal history', '30 days', 'Full'), row('CSV export', 'Yes', 'Yes'), row('Cloud sync', '-', 'Yes'), row('Screenshot backup', '-', 'Yes'), row('Pair and session analytics', '-', 'Yes')))),
-      tg, h('div', { class: 'row between' }, price, h('span', { class: 'badge' }, 'Placeholder price')),
-      h('button', { class: 'btn primary', onclick: () => toast('Mockup only: Play Billing is not connected') }, icon('bolt'), 'Start 7-day trial'),
-      h('button', { class: 'btn', onclick: () => { S.plan = S.plan === 'pro' ? 'free' : 'pro'; save(); close(); render(true); toast('Previewing ' + S.plan.toUpperCase() + ' badge'); } }, S.plan === 'pro' ? 'Preview Free plan' : 'Preview Pro plan'),
-      h('button', { class: 'btn sm', style: 'align-self:center', onclick: close }, 'Not now')];
-  });
-}
-const LAUNCH = ['Package name and upload signing key', 'Privacy policy URL', 'Data safety form', 'Content rating questionnaire', 'Finance category declaration: educational, no order execution', 'Play Billing products (monthly, yearly)', 'Store listing: 512px icon, screenshots, feature graphic', 'Disclaimer shown in the store description'];
 function setTz(v) {
   const now = new Date(), shift = (zoneParts(now, v === 'auto' ? devTz() : v).off - zoneParts(now, tzId()).off) / 60;
   if (S.cfg.sess) Object.keys(S.cfg.sess).forEach(k => { S.cfg.sess[k] = S.cfg.sess[k].map(x => wrap24(x + shift)); });
@@ -585,10 +579,9 @@ function sessRow(k, label, i) {
     h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'mini', 'aria-label': 'Earlier ' + label, onclick: () => bump(-0.5) }, '-'), val, h('button', { class: 'mini', 'aria-label': 'Later ' + label, onclick: () => bump(0.5) }, '+')));
 }
 function vSettings() {
-  const done = LAUNCH.filter((_, i) => S.launch[i]).length, pro = S.plan === 'pro';
   const kinds = (t, k) => h('div', { class: 'row between' }, h('span', {}, t), k);
   return [
-    h('div', {}, h('h1', { class: 'h-title' }, 'Setup'), h('p', { class: 'h-sub' }, 'Risk rules, data and plan.')),
+    h('div', {}, h('h1', { class: 'h-title' }, 'Setup'), h('p', { class: 'h-sub' }, 'Risk rules and data.')),
     h('section', { class: 'card' }, h('span', { class: 'eyebrow' }, 'Risk rule defaults'),
       numRow('Max risk per trade', 'Above this needs a reason.', 'maxRisk', 0.25, 0.25, 5, v => v + '%'),
       numRow('Default risk', 'Pre-filled in each check.', 'defRisk', 0.25, 0.25, 5, v => v + '%'),
@@ -604,26 +597,14 @@ function vSettings() {
       h('p', { class: 'msg ' + (storeOK ? 'ok' : 'warn') }, storeOK ? 'Saved on this device in your browser storage. ' + S.trades.length + ' trades.' : 'Browser storage is blocked here. Your data lasts until you close this page.'),
       h('button', { class: 'btn primary', onclick: exportCSV }, icon('dl'), 'Export journal CSV'),
       h('div', { class: 'btns' }, h('button', { class: 'btn sm', style: 'width:100%', onclick: () => csvSheet(buildCSV()) }, icon('copy'), 'View / copy CSV'), h('button', { class: 'btn sm', style: 'width:100%', onclick: clearSample }, 'Clear samples')),
-      h('button', { class: 'btn sm danger', style: 'align-self:flex-start', onclick: e => { if (e.target.dataset.c !== '1') { e.target.dataset.c = '1'; e.target.textContent = 'Tap again to erase everything'; setTimeout(() => { e.target.dataset.c = ''; e.target.textContent = 'Reset all data'; }, 3000); return; } S = fresh(); S.trades = []; save(); toast('All data reset'); go('today'); } }, 'Reset all data')),
-    h('section', { class: 'card' }, h('div', { class: 'row between' }, h('span', { class: 'eyebrow' }, 'Cloud sync'), h('span', { class: 'badge' }, 'Coming soon')),
-      kinds('Sync across devices', h('button', { class: 'switch', disabled: true, 'aria-label': 'Cloud sync unavailable' })),
-      h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: () => toast('Placeholder: sign-in is not built yet') }, 'Sign in to sync')),
-    h('section', { class: 'card ' + (pro ? 'lime' : '') }, h('div', { class: 'row between' }, h('span', { class: 'eyebrow' }, 'Plan'), h('span', { class: 'badge ' + (pro ? 'lime' : '') }, pro ? 'Pro (preview)' : 'Free')),
-      h('p', { class: 'mute-t' }, 'Free keeps one template and 30 days of history. Pro adds unlimited templates, full history, cloud sync and analytics.'),
-      h('button', { class: 'btn primary', onclick: paywall }, icon('bolt'), 'See Pro plan')),
-    h('section', { class: 'card' }, h('div', { class: 'row between' }, h('span', { class: 'eyebrow' }, 'Google Play readiness'), h('span', { class: 'badge ' + (done === LAUNCH.length ? 'lime' : '') }, done + ' / ' + LAUNCH.length)),
-      h('div', { class: 'bar' }, h('i', { style: 'width:' + done / LAUNCH.length * 100 + '%' })),
-      h('div', { class: 'list' }, LAUNCH.map((t, i) => h('div', { class: 'row between', style: 'gap:12px' }, h('span', { style: 'color:' + (S.launch[i] ? 'var(--mute)' : 'var(--fg)') }, t), mkSwitch(!!S.launch[i], t, () => { S.launch[i] = !S.launch[i]; save(); render(true); })))),
-      h('p', { class: 'msg mute' }, 'Placeholders only. Ship it as a Trusted Web Activity or Capacitor app and check Google Play policy for your category.')),
-    h('section', { class: 'card' }, h('div', { class: 'row' }, h('img', { src: ICON, alt: '', width: 40, height: 40, style: 'border-radius:9px' }), h('div', {}, h('b', {}, 'TickFx'), h('p', { class: 'msg mute' }, 'v7 · pre-trade discipline for forex traders'))), h('p', { class: 'mute-t' }, DISCLAIMER)),
-    foot()
+      h('button', { class: 'btn sm danger', style: 'align-self:flex-start', onclick: e => { if (e.target.dataset.c !== '1') { e.target.dataset.c = '1'; e.target.textContent = 'Tap again to erase everything'; setTimeout(() => { e.target.dataset.c = ''; e.target.textContent = 'Reset all data'; }, 3000); return; } S = fresh(); S.trades = []; save(); toast('All data reset'); go('today'); } }, 'Reset all data'))
   ];
 }
 
 const VIEWS = { today: vDash, rules: vRules, check: vCheck, journal: vJournal, settings: vSettings };
 window.TFX = { state: () => S, save, render, go, toast, exportCSV, clearSample, tab: () => tab,
   clearTrades: () => { S.trades = []; S.draft = null; save(); go('today'); },
-  restore: o => { S = Object.assign(fresh(), o); S.cfg = Object.assign(fresh().cfg, o.cfg || {}); S.rv = 3; save(); syncSess(); go('today'); },
+  restore: o => { S = clean(o); S.cfg = Object.assign(fresh().cfg, o.cfg || {}); S.rv = 3; save(); syncSess(); go('today'); },
   resetAll: () => { S = fresh(); S.trades = []; save(); go('today'); } };
 renderTop(); render(); setInterval(tickClock, 30000);
 window.addEventListener('pagehide', save);

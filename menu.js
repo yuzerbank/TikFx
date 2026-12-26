@@ -35,6 +35,12 @@ const showPlan = () => card('Trading plan',
 const showHelp = () => card('How to use', LI('ol', ['<b>Today</b> shows your limits and the live session.', '<b>Check</b> runs the pre-trade gate: setup, plan, rules, verdict. You cannot log a trade until every mandatory rule is passed or a break reason is written.', '<b>Journal</b> lists your trades, then mark each as win, loss or break-even.', '<b>Rules</b> is where you edit your checklist. <b>Setup</b> holds risk limits and session hours.']));
 const showPrivacy = () => { const cloud = window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey !== 'PASTE_HERE';
   return card('Privacy and disclaimer', P('Your trades, rules and settings are saved on this device only. Clearing browser data or uninstalling the app removes them, so use Backup and restore.' + (cloud ? ' If you create an account, your email is stored to run sign-in and, only if you tick the box, to send you updates.' : '')), P('TickFx is a discipline tool, not financial advice. Trading carries a high risk of loss.')); };
+const showAbout = () => card('About us',
+  P('<b>TickFx</b> v11 is a pre-trade discipline checklist and trading journal for forex traders. No checklist, no order.'),
+  LI('ul', ['<b>Today:</b> your daily trade and risk limits and the live session.', '<b>Rules:</b> build your own checklist.', '<b>Check:</b> confirm each rule before you place an order.', '<b>Journal:</b> review trades and see where rules were broken.', '<b>Setup:</b> risk limits, time zone and session hours.']),
+  P('<b>Sessions:</b> times show in your device time zone unless you change it. Defaults follow ICT (New York time) and adjust for daylight saving. Change the zone or any hour in Setup.'),
+  P('<b>Your data:</b> trades and settings are saved on this device. Use Backup to keep a copy.'),
+  P('For educational and discipline tracking only. Not financial advice. Trading carries a high risk of loss.'));
 
 /* install */
 async function install(closeMenu) {
@@ -94,6 +100,11 @@ function open() {
   ];
   if (!I.standalone) rows.push(item('app', 'Install TickFx', 'Add the app to your home screen', () => install(close)));
   rows.push(item('help', 'How to use', 'The four steps in one minute', () => { close(); showHelp(); }), item('lock', 'Privacy and disclaimer', 'Where your data lives', () => { close(); showPrivacy(); }));
+  rows.push(item('lock', 'Privacy policy', 'Full text', () => { location.href = 'privacy.html'; }));
+  const A = window.tfxAuth;
+  if (A && A.user()) rows.push(lbl('Account'), item('x', 'Sign out', '', () => { close(); A.signOut(); }),
+    confirm2('Delete account', 'Removes your sign-in and email', () => { close(); A.remove().then(T.toast, () => T.toast('Could not delete. Try again.')); }));
+  rows.push(item('help', 'About us', 'About TickFx', () => { close(); showAbout(); }));
   panel.append(...rows); bg.append(panel); document.body.append(bg);
   panel.querySelector('.tfx-burger').focus();
 }

@@ -1,3 +1,4 @@
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 (() => {
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 window.tfxInstall = { standalone: !!standalone, ev: null, ios: /iphone|ipad|ipod/i.test(navigator.userAgent) };

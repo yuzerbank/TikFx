@@ -34,6 +34,15 @@ async function enter(user) {
   } catch (e) { console.warn(e); }
 }
 auth.onAuthStateChanged(enter);
+window.tfxAuth = {
+  user: () => auth.currentUser,
+  signOut: () => auth.signOut(),
+  async remove() {
+    const u = auth.currentUser; if (!u) return 'Sign in first.';
+    if (Date.now() - Date.parse(u.metadata.lastSignInTime) > 240000) { await auth.signOut(); return 'For safety, sign in again, then delete.'; }
+    await db.collection('users').doc(u.uid).delete(); await u.delete(); return 'Account deleted';
+  }
+};
 async function run(a) {
   const email = q('#au-e').value.trim(), pass = q('#au-p').value;
   say('');
