@@ -67,15 +67,39 @@ const PAIRS = ['EURUSD', 'GBPUSD', 'USDJPY', 'XAUUSD', 'GBPJPY', 'NAS100', 'AUDU
 
 /* ---------- sessions (UTC hours) ---------- */
 const SESS = [
-  { k: 'asia', n: 'Asian', s: 23, e: 8, kz: null },
-  { k: 'london', n: 'London', s: 7, e: 16, kz: [7, 10] },
-  { k: 'ny', n: 'New York', s: 12, e: 21, kz: [12, 15] }
+  { k: 'asia', n: 'Asian', s: 18, e: 3, kz: null },
+  { k: 'london', n: 'London', s: 2, e: 11, kz: [2, 5] },
+  { k: 'ny', n: 'New York', s: 7, e: 16, kz: [7, 10] }
 ];
+/* Defaults are ICT hours in New York time (daylight saving handled by Intl). Each user can pick a time zone and edit every hour in Setup. */
+const NY = 'America/New_York';
+const TZS = [['auto', 'This device'], [NY, 'New York'], ['Europe/London', 'London'], ['Africa/Addis_Ababa', 'Addis Ababa'], ['Africa/Nairobi', 'Nairobi'], ['Africa/Cairo', 'Cairo'], ['Africa/Lagos', 'Lagos'], ['Asia/Dubai', 'Dubai'], ['Asia/Karachi', 'Karachi'], ['Asia/Kolkata', 'India'], ['Asia/Dhaka', 'Dhaka'], ['Asia/Bangkok', 'Bangkok'], ['Asia/Singapore', 'Singapore'], ['Asia/Shanghai', 'China'], ['Asia/Tokyo', 'Tokyo'], ['Australia/Sydney', 'Sydney']];
+let sessTz = 'auto', sessCustom = null;
+const devTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } };
+const tzId = () => (sessTz === 'auto' ? devTz() : sessTz);
+const zoneParts = (d, tz) => {
+  let f; try { f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', weekday: 'short' }); } catch (e) { f = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', weekday: 'short' }); }
+  const p = {}; f.formatToParts(d).forEach(x => p[x.type] = x.value);
+  const h = +p.hour % 24, m = +p.minute;
+  return { h: h + m / 60, wd: p.weekday, off: (Date.UTC(+p.year, +p.month - 1, +p.day, h, m) - Math.floor(d.getTime() / 60000) * 60000) / 60000 };
+};
+const marketClosed = (d = new Date()) => { const n = zoneParts(d, NY); return n.wd === 'Sat' || (n.wd === 'Fri' && n.h >= 17) || (n.wd === 'Sun' && n.h < 17); };
+const wrap24 = v => ((v % 24) + 24) % 24;
+const effSess = (d = new Date()) => {
+  const shift = (zoneParts(d, tzId()).off - zoneParts(d, NY).off) / 60;
+  return SESS.map(x => {
+    const c = sessCustom && sessCustom[x.k];
+    if (c) return { k: x.k, n: x.n, s: c[0], e: c[1], kz: c.length > 2 ? [c[2], c[3]] : null };
+    const m = v => wrap24(v + shift);
+    return { k: x.k, n: x.n, s: m(x.s), e: m(x.e), kz: x.kz ? [m(x.kz[0]), m(x.kz[1])] : null };
+  });
+};
 const inRange = (hr, s, e) => (s < e ? hr >= s && hr < e : hr >= s || hr < e);
-const activeSessions = (d = new Date()) => SESS.filter(x => inRange(d.getUTCHours(), x.s, x.e));
-const sessLabel = (d = new Date()) => { const a = activeSessions(d); return a.length ? a.map(x => x.n).join(' + ') : 'Off-hours'; };
-const inKillzone = (d = new Date()) => SESS.some(x => x.kz && inRange(d.getUTCHours(), x.kz[0], x.kz[1]));
-const localHM = hr => { const d = new Date(); d.setUTCHours(hr, 0, 0, 0); return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); };
+const activeSessions = (d = new Date()) => marketClosed(d) ? [] : effSess(d).filter(x => inRange(zoneParts(d, tzId()).h, x.s, x.e));
+const sessLabel = (d = new Date()) => { if (marketClosed(d)) return 'Market closed'; const a = activeSessions(d); return a.length ? a.map(x => x.n).join(' + ') : 'Off-hours'; };
+const inKillzone = (d = new Date()) => !marketClosed(d) && effSess(d).some(x => x.kz && inRange(zoneParts(d, tzId()).h, x.kz[0], x.kz[1]));
+const fmtH = v => { const t = Math.round(wrap24(v) * 60) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+const tzName = () => (TZS.find(z => z[0] === sessTz) || [0, sessTz])[1] + (sessTz === 'auto' ? ' (' + devTz().replace(/_/g, ' ') + ')' : '');
 
 /* ---------- formatting ---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -114,11 +138,13 @@ function seed() {
     return { id: 's' + n, ts: d.getTime(), pair, dir, risk, entry: e, sl: s, tp: t, rr, sess, res, note, shot: '', tpl: STARTER().name, checks, sample: true };
   });
 }
-const fresh = () => ({ v: 1, tpl: [STARTER(), BASIC()], active: 'ict', cfg: { maxRisk: 1, defRisk: 1, maxTrades: 3, maxDaily: 3, minRR: 2.5 }, plan: 'free', cloud: false, trades: seed(), draft: null, launch: {} });
+const fresh = () => ({ v: 1, tpl: [STARTER(), BASIC()], active: 'ict', cfg: { maxRisk: 1, defRisk: 1, maxTrades: 3, maxDaily: 3, minRR: 2.5, tz: 'auto', sess: null }, plan: 'free', cloud: false, trades: [], draft: null, launch: {} });
 let S = fresh();
 try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S = Object.assign(fresh(), o); S.cfg = Object.assign(fresh().cfg, o.cfg || {}); } } catch (e) { storeOK = false; }
 /* one-time update to the personal ICT FX checklist */
-if (S.rv !== 2) { const i = S.tpl.findIndex(t => t.id === 'ict'), st = STARTER(); if (i >= 0) S.tpl[i] = st; else S.tpl.unshift(st); S.cfg.minRR = 2.5; S.rv = 2; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+if ((S.rv || 0) < 2) { const i = S.tpl.findIndex(t => t.id === 'ict'), st = STARTER(); if (i >= 0) S.tpl[i] = st; else S.tpl.unshift(st); S.cfg.minRR = 2.5; S.rv = 2; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+if (S.rv < 3) { S.trades = (S.trades || []).filter(t => !t.sample); S.draft = null; S.rv = 3; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+const syncSess = () => { sessTz = S.cfg.tz || 'auto'; sessCustom = S.cfg.sess || null; }; syncSess();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { storeOK = false; } }
 const tplById = id => S.tpl.find(t => t.id === id) || S.tpl[0];
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -194,6 +220,8 @@ function renderTop() {
 function tickClock() {
   const c = $('#clock'); if (!c) return; const d = new Date();
   c.replaceChildren(h('b', {}, fmtTime(d)), sessLabel(d) + (inKillzone(d) ? ' · killzone' : ''));
+  const kb = $('#kzb'); if (kb) { kb.className = 'badge ' + (inKillzone(d) ? 'lime' : ''); kb.textContent = inKillzone(d) ? 'Killzone live' : 'Outside killzone'; }
+  const act = activeSessions(d); document.querySelectorAll('.sess div[data-k]').forEach(x => x.classList.toggle('act', act.some(y => y.k === x.dataset.k)));
 }
 function renderNav() {
   const mk = (k, label, ic) => h('button', { class: tab === k ? 'on' : '', onclick: () => go(k), 'aria-label': label }, icon(ic), label);
@@ -227,9 +255,9 @@ function vDash() {
       h('span', { class: 'badge' }, 'Max ' + pc(cfg.maxRisk, 2) + ' per trade'),
       h('span', { class: 'badge' }, 'Min 1:' + cfg.minRR),
       h('span', { class: 'badge ' + (brokenToday ? 'amber' : 'lime') }, brokenToday + ' rule break' + (brokenToday === 1 ? '' : 's'))));
-  const sess = h('section', { class: 'card' }, h('div', { class: 'row between' }, h('span', { class: 'eyebrow' }, 'Session'), h('span', { class: 'badge ' + (inKillzone(now) ? 'lime' : '') }, inKillzone(now) ? 'Killzone live' : 'Outside killzone')),
-    h('div', { class: 'sess' }, SESS.map(s => h('div', { class: activeSessions(now).includes(s) ? 'act' : '' }, h('b', {}, s.n), h('span', {}, localHM(s.s) + '-' + localHM(s.e))))),
-    h('p', { class: 'msg mute' }, 'Times shown in your local time. Killzones are approximate (London 07-10 UTC, New York 12-15 UTC).'));
+  const sess = h('section', { class: 'card' }, h('div', { class: 'row between' }, h('span', { class: 'eyebrow' }, 'Session'), h('span', { id: 'kzb', class: 'badge ' + (inKillzone(now) ? 'lime' : '') }, inKillzone(now) ? 'Killzone live' : 'Outside killzone')),
+    h('div', { class: 'sess' }, effSess(now).map(s => h('div', { 'data-k': s.k, class: activeSessions(now).some(a => a.k === s.k) ? 'act' : '' }, h('b', {}, s.n), h('span', {}, fmtH(s.s) + '-' + fmtH(s.e))))),
+    h('p', { class: 'msg mute' }, 'Times in ' + tzName() + '. Defaults follow ICT (New York time) and adjust for daylight saving. Change the zone or any hour in Setup.'));
   const cta = h('div', { class: 'list' },
     h('button', { class: 'btn ' + (locked ? 'amber' : 'primary'), style: 'min-height:62px;font-size:17px', onclick: startCheck }, icon('shield'), S.draft ? 'Resume trade check' : locked ? 'Start check (limit hit)' : 'Start new trade check'),
     h('button', { class: 'chip', style: 'justify-content:space-between;width:100%;gap:10px;font-size:12px;min-height:44px', onclick: () => go('rules') }, h('span', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0' }, tpl.name), h('span', { style: 'color:var(--dim);white-space:nowrap' }, tpl.rules.length + ' rules · ' + mustN + ' must')));
@@ -540,6 +568,22 @@ function paywall() {
   });
 }
 const LAUNCH = ['Package name and upload signing key', 'Privacy policy URL', 'Data safety form', 'Content rating questionnaire', 'Finance category declaration: educational, no order execution', 'Play Billing products (monthly, yearly)', 'Store listing: 512px icon, screenshots, feature graphic', 'Disclaimer shown in the store description'];
+function setTz(v) {
+  const now = new Date(), shift = (zoneParts(now, v === 'auto' ? devTz() : v).off - zoneParts(now, tzId()).off) / 60;
+  if (S.cfg.sess) Object.keys(S.cfg.sess).forEach(k => { S.cfg.sess[k] = S.cfg.sess[k].map(x => wrap24(x + shift)); });
+  S.cfg.tz = v; save(); syncSess(); render(true);
+}
+function sessRow(k, label, i) {
+  const cur = () => { const x = effSess().find(y => y.k === k); return [x.s, x.e].concat(x.kz || [])[i]; };
+  const val = h('b', { class: 'mono', style: 'min-width:62px;text-align:center' }, fmtH(cur()));
+  const bump = dv => {
+    if (!S.cfg.sess) { S.cfg.sess = {}; effSess().forEach(x => { S.cfg.sess[x.k] = [x.s, x.e].concat(x.kz || (x.k === 'asia' ? [] : [])); }); }
+    const arr = S.cfg.sess[k]; if (arr.length < 4 && i > 1) arr.push(arr[0], arr[1]);
+    arr[i] = wrap24(Math.round((arr[i] + dv) * 2) / 2); save(); syncSess(); val.textContent = fmtH(arr[i]);
+  };
+  return h('div', { class: 'row between' }, h('div', { class: 'grow' }, h('b', {}, label)),
+    h('div', { class: 'row', style: 'gap:6px' }, h('button', { class: 'mini', 'aria-label': 'Earlier ' + label, onclick: () => bump(-0.5) }, '-'), val, h('button', { class: 'mini', 'aria-label': 'Later ' + label, onclick: () => bump(0.5) }, '+')));
+}
 function vSettings() {
   const done = LAUNCH.filter((_, i) => S.launch[i]).length, pro = S.plan === 'pro';
   const kinds = (t, k) => h('div', { class: 'row between' }, h('span', {}, t), k);
@@ -551,6 +595,11 @@ function vSettings() {
       numRow('Max trades per day', 'Gate locks after this.', 'maxTrades', 1, 1, 10, v => String(v)),
       numRow('Max daily risk', 'Total risk across the day.', 'maxDaily', 0.5, 0.5, 10, v => v + '%'),
       numRow('Minimum R:R', 'Used by the auto R:R rule.', 'minRR', 0.5, 1, 10, v => '1:' + v)),
+    h('section', { class: 'card' }, h('span', { class: 'eyebrow' }, 'Sessions'),
+      h('div', { class: 'row between' }, h('div', { class: 'grow' }, h('b', {}, 'Time zone'), h('p', { class: 'msg mute' }, 'Session hours are set and shown in this zone.')),
+        h('select', { class: 'input', style: 'width:auto;max-width:170px;min-height:44px;font:500 14px var(--f-body)', 'aria-label': 'Session time zone', onchange: e => setTz(e.target.value) }, TZS.map(z => h('option', { value: z[0], selected: z[0] === sessTz }, z[1])))),
+      [['asia', 'Asian', 0, 'start'], ['asia', 'Asian', 1, 'end'], ['london', 'London', 0, 'start'], ['london', 'London', 1, 'end'], ['london', 'London killzone', 2, 'start'], ['london', 'London killzone', 3, 'end'], ['ny', 'New York', 0, 'start'], ['ny', 'New York', 1, 'end'], ['ny', 'New York killzone', 2, 'start'], ['ny', 'New York killzone', 3, 'end']].map(r => sessRow(r[0], r[1] + ' ' + r[3], r[2])),
+      h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: () => { S.cfg.sess = null; save(); syncSess(); render(true); toast('Session hours reset'); } }, 'Reset to ICT defaults')),
     h('section', { class: 'card' }, h('span', { class: 'eyebrow' }, 'Data and export'),
       h('p', { class: 'msg ' + (storeOK ? 'ok' : 'warn') }, storeOK ? 'Saved on this device in your browser storage. ' + S.trades.length + ' trades.' : 'Browser storage is blocked here. Your data lasts until you close this page.'),
       h('button', { class: 'btn primary', onclick: exportCSV }, icon('dl'), 'Export journal CSV'),
