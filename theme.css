@@ -1,12 +1,9 @@
 html[data-theme=day]{--bg:#f4f5f1;--panel:#ffffff;--panel2:#eceee8;--line:#d9dcd3;--line2:#c3c8bb;--fg:#101213;--mute:#4a5258;--dim:#79818a;
-  --lime:#e0ff00;--lime-ink:#0b0c0d;--lime-soft:rgba(224,255,0,.4);--lime-line:rgba(90,105,0,.55);
+  --lime:#5f7300;--lime-ink:#ffffff;--lime-soft:rgba(95,115,0,.12);--lime-line:rgba(95,115,0,.45);
   --amber:#a86400;--amber-soft:rgba(168,100,0,.12);--amber-line:rgba(168,100,0,.5);--red:#c4282b;--red-soft:rgba(196,40,43,.1);--red-line:rgba(196,40,43,.5)}
 html[data-theme=day] .nav{background:rgba(244,245,241,.96)}
 html[data-theme=day] .actionbar{background:linear-gradient(rgba(244,245,241,0),var(--bg) 14px)}
-html[data-theme=day] .top img{mix-blend-mode:normal}
-html[data-theme=day] .badge.lime,html[data-theme=day] .msg.ok,html[data-theme=day] .sess .act b,html[data-theme=day] .lime-t,html[data-theme=day] .stepper-top button.cur,html[data-theme=day] .nav button.on,html[data-theme=day] .nav button.go.idle span.pill,html[data-theme=day] .tfx-item svg,html[data-theme=day] .tfx-chain b{color:#1c2200}
-html[data-theme=day] .tfx-item.danger svg{color:var(--red)}
-html[data-theme=day] .input:focus{border-color:#7f8f00}
+html[data-theme=day] .top img{mix-blend-mode:normal;filter:invert(1) hue-rotate(180deg)}
 .tfx-r{display:flex;align-items:center;gap:10px}
 .tfx-burger{width:40px;height:40px;border-radius:9px;border:1px solid var(--line2);background:var(--panel);display:inline-grid;place-items:center;color:var(--fg)}
 .tfx-burger svg{width:20px;height:20px}

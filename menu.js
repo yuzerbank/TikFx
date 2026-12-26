@@ -14,8 +14,7 @@ const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag)
 const top = document.querySelector('.top'), clock = document.getElementById('clock');
 if (!top || !clock) return;
 const themeBtn = el('button', { class: 'tfx-burger', type: 'button', onclick: () => window.tfxTheme.toggle() });
-const logo = top.querySelector('img'), logoNight = logo && logo.getAttribute('src');
-window.tfxTheme.on(d => { if (logo) logo.src = d === 'day' ? 'icons/wordmark-day.png' : logoNight; themeBtn.innerHTML = d === 'day' ? IC.moon : IC.sun; themeBtn.setAttribute('aria-label', d === 'day' ? 'Switch to night mode' : 'Switch to day mode'); });
+window.tfxTheme.on(d => { themeBtn.innerHTML = d === 'day' ? IC.moon : IC.sun; themeBtn.setAttribute('aria-label', d === 'day' ? 'Switch to night mode' : 'Switch to day mode'); });
 const burger = el('button', { class: 'tfx-burger', type: 'button', 'aria-label': 'Menu', 'aria-haspopup': 'dialog', html: IC.menu, onclick: () => open() });
 top.append(el('div', { class: 'tfx-r' }, clock, themeBtn, burger));
 
@@ -42,17 +41,8 @@ async function install(closeMenu) {
   const I = window.tfxInstall || {};
   if (I.ev) { const e = I.ev; I.ev = null; e.prompt(); const r = await e.userChoice; closeMenu(); if (r && r.outcome === 'accepted') T.toast('Installing TickFx'); return; }
   closeMenu();
-  if (I.ios) return card('Install TickFx', LI('ol', ['Tap the <b>Share</b> button in Safari.', 'Choose <b>Add to Home Screen</b>.', 'Tap <b>Add</b>.']));
-  const ua = navigator.userAgent, inApp = /FBAN|FBAV|Instagram|Line\/|Telegram|TikTok|; wv\)|WebView/i.test(ua), chrome = /Chrome\//.test(ua) && !/Edg|OPR|SamsungBrowser|; wv\)/.test(ua);
-  let sw = false, mf = false;
-  try { const r = await navigator.serviceWorker.getRegistration(); sw = !!(r && (r.active || r.installing || r.waiting)); } catch (e) {}
-  try { mf = (await fetch('manifest.json', { cache: 'no-store' })).ok; } catch (e) {}
-  const ok = v => (v ? '✓ ' : '✗ ');
-  card('Install TickFx',
-    P(inApp ? '<b>You are inside another app’s browser.</b> Open this link in <b>Chrome</b> (tap ⋮ then “Open in Chrome” or “Open in browser”), then try again.' : 'Your browser has not offered the install prompt yet. Use the browser menu instead:'),
-    LI('ol', ['Open this page in <b>Chrome</b>.', 'Tap the <b>⋮</b> menu.', 'Choose <b>Install app</b> (or <b>Add to Home screen</b>).']),
-    LI('ul', [ok(location.protocol === 'https:' || location.hostname === 'localhost') + 'Secure connection', ok(sw) + 'Offline engine running', ok(mf) + 'App manifest found', ok(chrome) + 'Chrome browser']),
-    P('If the menu shows “Open TickFx” instead, the app is already installed on this phone. If Install is missing, reload once and wait a few seconds.'));
+  if (I.ios) card('Install TickFx', LI('ol', ['Tap the <b>Share</b> button in Safari.', 'Choose <b>Add to Home Screen</b>.', 'Tap <b>Add</b>.']));
+  else card('Install TickFx', LI('ol', ['Open this page in <b>Chrome</b>.', 'Tap the <b>⋮</b> menu.', 'Choose <b>Install app</b> or <b>Add to Home screen</b>.']), P('If you do not see it, reload once and try again.'));
 }
 
 /* backup and restore */
