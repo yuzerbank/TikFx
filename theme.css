@@ -1,0 +1,20 @@
+html[data-theme=day]{--bg:#f4f5f1;--panel:#ffffff;--panel2:#eceee8;--line:#d9dcd3;--line2:#c3c8bb;--fg:#101213;--mute:#4a5258;--dim:#79818a;
+  --lime:#5f7300;--lime-ink:#ffffff;--lime-soft:rgba(95,115,0,.12);--lime-line:rgba(95,115,0,.45);
+  --amber:#a86400;--amber-soft:rgba(168,100,0,.12);--amber-line:rgba(168,100,0,.5);--red:#c4282b;--red-soft:rgba(196,40,43,.1);--red-line:rgba(196,40,43,.5)}
+html[data-theme=day] .nav{background:rgba(244,245,241,.96)}
+html[data-theme=day] .actionbar{background:linear-gradient(rgba(244,245,241,0),var(--bg) 14px)}
+html[data-theme=day] .top img{mix-blend-mode:normal;filter:invert(1) hue-rotate(180deg)}
+.tfx-r{display:flex;align-items:center;gap:10px}
+.tfx-burger{width:40px;height:40px;border-radius:9px;border:1px solid var(--line2);background:var(--panel);display:inline-grid;place-items:center;color:var(--fg)}
+.tfx-burger svg{width:20px;height:20px}
+.tfx-bg{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;justify-content:flex-end}
+.tfx-panel{width:min(86%,340px);height:100%;overflow:auto;background:var(--panel);border-left:1px solid var(--line2);padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px}
+.tfx-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.tfx-head b{font:700 18px var(--f-display);letter-spacing:.04em;text-transform:uppercase}
+.tfx-item{min-height:50px;width:100%;display:flex;align-items:center;gap:12px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);text-align:left;font:600 14px var(--f-body)}
+.tfx-item svg{width:20px;height:20px;flex:none;color:var(--lime)}
+.tfx-item small{display:block;font:400 11.5px var(--f-body);color:var(--mute)}
+.tfx-item.danger{border-color:var(--red-line);color:var(--red)}.tfx-item.danger svg{color:var(--red)}
+.tfx-sub{display:flex;flex-direction:column;gap:6px;padding-left:10px}
+.tfx-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tfx-lbl{font:600 11px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:8px 2px 2px}

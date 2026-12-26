@@ -138,7 +138,7 @@ function seed() {
     return { id: 's' + n, ts: d.getTime(), pair, dir, risk, entry: e, sl: s, tp: t, rr, sess, res, note, shot: '', tpl: STARTER().name, checks, sample: true };
   });
 }
-const fresh = () => ({ v: 1, tpl: [STARTER(), BASIC()], active: 'ict', cfg: { maxRisk: 1, defRisk: 1, maxTrades: 3, maxDaily: 3, minRR: 2.5, tz: 'auto', sess: null }, plan: 'free', cloud: false, trades: [], draft: null, launch: {} });
+const fresh = () => ({ v: 1, tpl: [STARTER(), BASIC()], active: 'ict', cfg: { maxRisk: 1, defRisk: 1, maxTrades: 3, maxDaily: 3, minRR: 2.5, tz: 'auto', sess: null }, plan: 'free', cloud: false, trades: [], rv: 3, draft: null, launch: {} });
 let S = fresh();
 try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S = Object.assign(fresh(), o); S.cfg = Object.assign(fresh().cfg, o.cfg || {}); } } catch (e) { storeOK = false; }
 /* one-time update to the personal ICT FX checklist */
@@ -615,12 +615,15 @@ function vSettings() {
       h('div', { class: 'bar' }, h('i', { style: 'width:' + done / LAUNCH.length * 100 + '%' })),
       h('div', { class: 'list' }, LAUNCH.map((t, i) => h('div', { class: 'row between', style: 'gap:12px' }, h('span', { style: 'color:' + (S.launch[i] ? 'var(--mute)' : 'var(--fg)') }, t), mkSwitch(!!S.launch[i], t, () => { S.launch[i] = !S.launch[i]; save(); render(true); })))),
       h('p', { class: 'msg mute' }, 'Placeholders only. Ship it as a Trusted Web Activity or Capacitor app and check Google Play policy for your category.')),
-    h('section', { class: 'card' }, h('div', { class: 'row' }, h('img', { src: ICON, alt: '', width: 40, height: 40, style: 'border-radius:9px' }), h('div', {}, h('b', {}, 'TickFx'), h('p', { class: 'msg mute' }, 'v1.0 · pre-trade discipline for forex traders'))), h('p', { class: 'mute-t' }, DISCLAIMER)),
+    h('section', { class: 'card' }, h('div', { class: 'row' }, h('img', { src: ICON, alt: '', width: 40, height: 40, style: 'border-radius:9px' }), h('div', {}, h('b', {}, 'TickFx'), h('p', { class: 'msg mute' }, 'v7 · pre-trade discipline for forex traders'))), h('p', { class: 'mute-t' }, DISCLAIMER)),
     foot()
   ];
 }
 
 const VIEWS = { today: vDash, rules: vRules, check: vCheck, journal: vJournal, settings: vSettings };
+window.TFX = { state: () => S, save, render, go, toast, exportCSV, clearSample, tab: () => tab,
+  clearTrades: () => { S.trades = []; S.draft = null; save(); go('today'); },
+  resetAll: () => { S = fresh(); S.trades = []; save(); go('today'); } };
 renderTop(); render(); setInterval(tickClock, 30000);
 window.addEventListener('pagehide', save);
 })();

@@ -1,5 +1,5 @@
-const CACHE = 'tickfx-v6';
-const FILES = ['/', '/index.html', '/style.css', '/app.js', '/auth.js', '/install.js', '/firebase-config.js', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
+const CACHE = 'tickfx-v7';
+const FILES = ['/', '/index.html', '/style.css', '/app.js', '/auth.js', '/install.js', '/menu.js', '/theme.js', '/theme.css', '/firebase-config.js', '/manifest.json', '/icons/icon-192.png', '/icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {
