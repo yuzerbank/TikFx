@@ -623,6 +623,7 @@ function vSettings() {
 const VIEWS = { today: vDash, rules: vRules, check: vCheck, journal: vJournal, settings: vSettings };
 window.TFX = { state: () => S, save, render, go, toast, exportCSV, clearSample, tab: () => tab,
   clearTrades: () => { S.trades = []; S.draft = null; save(); go('today'); },
+  restore: o => { S = Object.assign(fresh(), o); S.cfg = Object.assign(fresh().cfg, o.cfg || {}); S.rv = 3; save(); syncSess(); go('today'); },
   resetAll: () => { S = fresh(); S.trades = []; save(); go('today'); } };
 renderTop(); render(); setInterval(tickClock, 30000);
 window.addEventListener('pagehide', save);

@@ -18,3 +18,9 @@ html[data-theme=day] .top img{mix-blend-mode:normal;filter:invert(1) hue-rotate(
 .tfx-sub{display:flex;flex-direction:column;gap:6px;padding-left:10px}
 .tfx-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .tfx-lbl{font:600 11px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:8px 2px 2px}
+.tfx-card{margin:auto 14px;width:min(100%,420px);max-height:86%;overflow:auto;background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;color:var(--fg)}
+.tfx-card h2{font:700 18px var(--f-display);letter-spacing:.04em;text-transform:uppercase}
+.tfx-card p,.tfx-card li{font:400 13.5px/1.5 var(--f-body);color:var(--mute)}
+.tfx-card b{color:var(--fg)}.tfx-card ul,.tfx-card ol{padding-left:18px;display:flex;flex-direction:column;gap:5px}
+.tfx-card pre{white-space:pre-wrap;word-break:break-all;font:400 11px var(--f-mono);max-height:200px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.tfx-chain{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel2)}.tfx-chain b{font:700 14px var(--f-display);color:var(--lime)}
