@@ -47,7 +47,15 @@ const IC = {
 const icon = n => { const t = document.createElement('template'); t.innerHTML = IC[n]; return t.content.firstChild; };
 
 /* ---------- starter content ---------- */
+const PSY = () => [
+  { id: 'p1', label: 'Sleep 7+ hours', hint: 'Have I slept at least 7 hours?', must: true },
+  { id: 'p2', label: 'Cool-off after SL', hint: 'Have 24 hours passed since my stop loss was hit (2 hours for a minor frustration)?', must: true },
+  { id: 'p3', label: 'HALT check', hint: 'I am not hungry, angry, lonely or tired. My heart rate and breathing are calm.', must: true },
+  { id: 'p4', label: 'No revenge or FOMO', hint: 'I am not trying to win back a loss or chasing a missed move.', must: true },
+  { id: 'p5', label: 'Fit to trade', hint: 'I am not sick, I have had no alcohol, and no serious stress is taking my focus.', must: true }
+];
 const STARTER = () => ({ id: 'ict', name: 'ICT FX Multi-Timeframe', rules: [
+  ...PSY(),
   { id: 'r1', label: 'HTF liquidity bias', hint: 'Internal Range Liquidity (IRL) to External Range Liquidity (ERL), or ERL to IRL.', must: true },
   { id: 'r2', label: 'Alignment chain', hint: 'W → 4H → 15m, or D → 1H → 5m. No mixing chains.', must: true },
   { id: 'r3', label: 'Asian session sweep', hint: 'Asia High swept for a Sell. Asia Low swept for a Buy.', must: true },
@@ -58,6 +66,7 @@ const STARTER = () => ({ id: 'ict', name: 'ICT FX Multi-Timeframe', rules: [
   { id: 'r8', label: 'No-trade rule', hint: 'W/4H and D/1H do not conflict. If they conflict, skip the trade.', must: true }
 ] });
 const BASIC = () => ({ id: 'basic', name: 'Basic discipline', rules: [
+  ...PSY(),
   { id: 'b1', label: 'Written trade plan', hint: 'Reason, entry, stop and target are written down.', must: true },
   { id: 'b2', label: 'Stop loss is placed', hint: 'The stop is on the chart before I enter.', must: true },
   { id: 'b3', label: 'No revenge or FOMO', hint: 'I am not chasing a loss or a missed move.', must: true },
@@ -138,7 +147,7 @@ function seed() {
     return { id: 's' + n, ts: d.getTime(), pair, dir, risk, entry: e, sl: s, tp: t, rr, sess, res, note, shot: '', tpl: STARTER().name, checks, sample: true };
   });
 }
-const fresh = () => ({ v: 1, tpl: [STARTER(), BASIC()], active: 'ict', cfg: { maxRisk: 1, defRisk: 1, maxTrades: 3, maxDaily: 3, minRR: 2.5, tz: 'auto', sess: null }, plan: 'free', cloud: false, trades: [], rv: 3, draft: null, launch: {} });
+const fresh = () => ({ v: 1, psy: 1, tpl: [STARTER(), BASIC()], active: 'ict', cfg: { maxRisk: 1, defRisk: 1, maxTrades: 3, maxDaily: 3, minRR: 2.5, tz: 'auto', sess: null }, plan: 'free', cloud: false, trades: [], rv: 3, draft: null, launch: {} });
 let S = fresh();
 const isObj = x => !!x && typeof x === 'object';
 const num = x => (Number.isFinite(+x) ? +x : 0), str = x => String(x == null ? '' : x);
@@ -150,6 +159,9 @@ function clean(o) {
     risk: num(t.risk), entry: num(t.entry), sl: num(t.sl), tp: num(t.tp), rr: num(t.rr), pair: str(t.pair), note: str(t.note), dir: str(t.dir) || 'buy', sess: str(t.sess), tpl: str(t.tpl), id: str(t.id),
     checks: (Array.isArray(t.checks) ? t.checks : []).filter(isObj),
     shot: str(t.shot).startsWith('data:image/') ? t.shot : '' }));
+  if (!(isObj(o) && o.psy)) n.tpl.forEach(t => { if (!t.rules.some(r => r.id === 'p1')) t.rules = PSY().concat(t.rules); });
+  n.psy = 1;
+  n.tpl.forEach(t => { t.rules = t.rules.map(r => (/^p[1-5]$/.test(r.id) && /[\u1200-\u137F]/.test(r.label + r.hint) ? Object.assign(PSY()[r.id[1] - 1], { must: r.must }) : r)); });
   if (!isObj(n.launch)) n.launch = {};
   n.draft = null;
   return n;
@@ -602,6 +614,61 @@ function vSettings() {
 }
 
 const VIEWS = { today: vDash, rules: vRules, check: vCheck, journal: vJournal, settings: vSettings };
+/* Deep analysis and loss cool-off. Uses existing styles only. */
+(() => {
+const isPsy = c => /^p[1-5]$/.test(c.id);
+const bad = t => t.checks.filter(c => c.must && c.s !== 'pass');
+const sum = a => a.reduce((x, t) => x + realizedR(t), 0);
+const rs = v => (v > 0 ? '+' : '') + v.toFixed(2) + 'R';
+const stat = a => {
+  const w = a.filter(t => t.res === 'win').length, l = a.filter(t => t.res === 'loss').length;
+  const gain = sum(a.filter(t => t.res === 'win'));
+  return { n: a.length, win: w + l ? Math.round(w / (w + l) * 100) + '%' : '-', tot: sum(a), avg: a.length ? sum(a) / a.length : 0, pf: l ? (gain / l).toFixed(2) : '-' };
+};
+const line = (name, a) => { const s = stat(a); return h('div', { class: 'row between' }, h('span', { class: 'grow' }, name),
+  h('span', { class: 'mono mute-t', style: 'font-size:12px' }, a.length ? s.n + ' · ' + s.win + ' win · ' + rs(s.tot) : 'no trades')); };
+const card = (title, ...kids) => h('section', { class: 'card' }, h('span', { class: 'eyebrow' }, title), ...kids);
+const groups = (a, key) => { const m = new Map(); a.forEach(t => { const k = key(t) || '-'; m.set(k, (m.get(k) || []).concat(t)); }); return [...m].sort((x, y) => sum(y[1]) - sum(x[1])); };
+
+function analysis() {
+  const done = S.trades.filter(t => t.res);
+  if (!done.length) return [card('Deep analysis', h('p', { class: 'mute-t' }, 'Set a result (Win, Loss or BE) on your trades to see the analysis.'))];
+  const clean = done.filter(t => !bad(t).length), broke = done.filter(t => bad(t).length);
+  const psy = done.filter(t => bad(t).some(isPsy)), tech = done.filter(t => bad(t).some(c => !isPsy(c)));
+  const ready = done.filter(t => t.checks.some(isPsy) && !bad(t).some(isPsy));
+  const rules = new Map();
+  done.forEach(t => bad(t).forEach(c => rules.set(c.id, { label: c.label, list: (rules.get(c.id) || { list: [] }).list.concat(t) })));
+  const worst = [...rules.values()].sort((a, b) => sum(a.list) - sum(b.list));
+  const tips = [];
+  if (done.length < 20) tips.push('Only ' + done.length + ' closed trades. Treat these numbers as early signs, not proof.');
+  if (clean.length && broke.length) tips.push('Clean trades average ' + rs(stat(clean).avg) + '. Rule-broken trades average ' + rs(stat(broke).avg) + '.');
+  if (worst[0] && sum(worst[0].list) < 0) tips.push('Most costly break: ' + worst[0].label + ' (' + rs(sum(worst[0].list)) + ').');
+  const recent = done.slice().sort((a, b) => b.ts - a.ts).slice(0, 20);
+  const score = Math.round(recent.filter(t => !bad(t).length).length / recent.length * 100);
+  return [
+    card('Deep analysis', h('p', {}, h('b', {}, 'Discipline score: ' + score + '%'), ' (last ' + recent.length + ' closed trades)'),
+      ...tips.map(x => h('p', { class: 'msg mute' }, x))),
+    card('Rules kept vs broken', line('All rules kept', clean), line('Any rule broken', broke), line('Psychology ready', ready), line('Psychology broken', psy), line('Strategy rule broken', tech),
+      h('p', { class: 'msg mute' }, 'Profit factor: kept ' + stat(clean).pf + ', broken ' + stat(broke).pf + '.')),
+    card('Cost of each broken rule', ...(worst.length ? worst.map(r => line(r.label, r.list)) : [h('p', { class: 'mute-t' }, 'No broken rules yet.')])),
+    card('By session', ...groups(done, t => t.sess).map(g => line(...g))),
+    card('By day', ...groups(done, t => new Date(t.ts).toLocaleDateString('en', { weekday: 'long' })).map(g => line(...g))),
+    card('By pair', ...groups(done, t => t.pair).map(g => line(...g))),
+    card('By direction', ...groups(done, t => t.dir.toUpperCase()).map(g => line(...g)))
+  ];
+}
+function cooloff() {
+  const last = Math.max(0, ...S.trades.filter(t => t.res === 'loss').map(t => t.ts));
+  const left = last + 864e5 - Date.now();
+  if (!last || left <= 0) return null;
+  return card('Cool-off after a loss', h('p', { class: 'amber-t' }, Math.ceil(left / 36e5) + ' hours left of your 24-hour break.'),
+    h('p', { class: 'msg mute' }, 'Counted from the time the losing trade was logged.'));
+}
+const j = VIEWS.journal, d = VIEWS.today, c = VIEWS.check;
+VIEWS.journal = () => [].concat(j(), analysis());
+VIEWS.today = () => { const v = [].concat(d()); v.splice(1, 0, cooloff()); return v; };
+VIEWS.check = () => [cooloff()].concat(c());
+})();
 window.TFX = { state: () => S, save, render, go, toast, exportCSV, clearSample, tab: () => tab,
   clearTrades: () => { S.trades = []; S.draft = null; save(); go('today'); },
   restore: o => { S = clean(o); S.cfg = Object.assign(fresh().cfg, o.cfg || {}); S.rv = 3; save(); syncSess(); go('today'); },

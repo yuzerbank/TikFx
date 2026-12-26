@@ -36,7 +36,7 @@ const showHelp = () => card('How to use', LI('ol', ['<b>Today</b> shows your lim
 const showPrivacy = () => { const cloud = window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey !== 'PASTE_HERE';
   return card('Privacy and disclaimer', P('Your trades, rules and settings are saved on this device only. Clearing browser data or uninstalling the app removes them, so use Backup and restore.' + (cloud ? ' If you create an account, your email is stored to run sign-in and, only if you tick the box, to send you updates.' : '')), P('TickFx is a discipline tool, not financial advice. Trading carries a high risk of loss.')); };
 const showAbout = () => card('About us',
-  P('<b>TickFx</b> v11 is a pre-trade discipline checklist and trading journal for forex traders. No checklist, no order.'),
+  P('<b>TickFx</b> v13 is a pre-trade discipline checklist and trading journal for forex traders. No checklist, no order.'),
   LI('ul', ['<b>Today:</b> your daily trade and risk limits and the live session.', '<b>Rules:</b> build your own checklist.', '<b>Check:</b> confirm each rule before you place an order.', '<b>Journal:</b> review trades and see where rules were broken.', '<b>Setup:</b> risk limits, time zone and session hours.']),
   P('<b>Sessions:</b> times show in your device time zone unless you change it. Defaults follow ICT (New York time) and adjust for daylight saving. Change the zone or any hour in Setup.'),
   P('<b>Your data:</b> trades and settings are saved on this device. Use Backup to keep a copy.'),
