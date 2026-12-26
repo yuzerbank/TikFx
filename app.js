@@ -47,17 +47,15 @@ const IC = {
 const icon = n => { const t = document.createElement('template'); t.innerHTML = IC[n]; return t.content.firstChild; };
 
 /* ---------- starter content ---------- */
-const STARTER = () => ({ id: 'ict', name: 'ICT / MMXM Starter', rules: [
-  { id: 'r1', label: 'HTF bias and draw on liquidity', hint: 'Daily and 4H bias is set. I can name the liquidity pool price is drawn to.', must: true },
-  { id: 'r2', label: 'Session timing', hint: 'Inside the London or New York killzone. No entries in dead hours.', must: true },
-  { id: 'r3', label: 'Key level / PD array', hint: 'Price is at an order block, FVG or breaker, in discount for buys or premium for sells.', must: true },
-  { id: 'r4', label: 'Liquidity sweep', hint: 'Buy-side or sell-side liquidity was taken before my entry.', must: true },
-  { id: 'r5', label: 'Market structure shift', hint: 'Displacement closed through a swing on the entry timeframe (MSS / CISD).', must: true },
-  { id: 'r6', label: 'Risk-to-reward meets minimum', hint: 'Checked for you from entry, stop and target.', must: true, auto: 'rr' },
-  { id: 'r7', label: 'News check', hint: 'No red-folder news for the pair within 30 minutes.', must: true },
-  { id: 'r8', label: 'Calm and on plan', hint: 'No revenge, FOMO or boredom. I would take this trade after a loss too.', must: true },
-  { id: 'r9', label: 'SMT divergence', hint: 'A correlated pair fails to confirm the sweep.', must: false },
-  { id: 'r10', label: 'AMD phase identified', hint: 'I know if the day is in accumulation, manipulation or distribution.', must: false }
+const STARTER = () => ({ id: 'ict', name: 'ICT FX Multi-Timeframe', rules: [
+  { id: 'r1', label: 'HTF liquidity bias', hint: 'Internal Range Liquidity (IRL) to External Range Liquidity (ERL), or ERL to IRL.', must: true },
+  { id: 'r2', label: 'Alignment chain', hint: 'W → 4H → 15m, or D → 1H → 5m. No mixing chains.', must: true },
+  { id: 'r3', label: 'Asian session sweep', hint: 'Asia High swept for a Sell. Asia Low swept for a Buy.', must: true },
+  { id: 'r4', label: 'Retracement', hint: 'Price retraces into IRL / HTF FVG or a 4H / Daily / 1H zone.', must: true },
+  { id: 'r5', label: 'LTF confirmations', hint: 'MSS + FVG + Breaker Block + FVG retracement on 15m or 5m.', must: true },
+  { id: 'r6', label: 'Entry model', hint: 'Mark the Breaker Block. Enter on the FVG retracement.', must: true },
+  { id: 'r7', label: 'Risk to reward', hint: 'Minimum 1:2.5, target 1:3. Checked for you from entry, stop and target.', must: true, auto: 'rr' },
+  { id: 'r8', label: 'No-trade rule', hint: 'W/4H and D/1H do not conflict. If they conflict, skip the trade.', must: true }
 ] });
 const BASIC = () => ({ id: 'basic', name: 'Basic discipline', rules: [
   { id: 'b1', label: 'Written trade plan', hint: 'Reason, entry, stop and target are written down.', must: true },
@@ -96,11 +94,11 @@ function seed() {
     [13, 9, 30, 'EURUSD', 'buy', 1, 1.0412, 1.0392, 1.0472, 'win', 'London', {}, 'Swept Asian lows in the killzone, tapped a 15m order block.'],
     [12, 15, 40, 'GBPUSD', 'sell', 1, 1.2655, 1.2675, 1.2595, 'win', 'London + New York', {}, 'NY open raid on London highs, MSS on 5m.'],
     [11, 10, 5, 'XAUUSD', 'buy', 1, 2012.4, 2006.4, 2030.4, 'loss', 'London', {}, 'Valid setup, stopped out before the move. Fine.'],
-    [9, 18, 20, 'GBPJPY', 'sell', 1, 188.4, 188.9, 186.9, 'loss', 'New York', { r2: 'Entered after the NY killzone, bored', r8: 'Revenge after the morning loss' }, 'Forced it. No sweep, no plan.'],
+    [9, 18, 20, 'GBPJPY', 'sell', 1, 188.4, 188.9, 186.9, 'loss', 'New York', { r3: 'Entered with no Asia sweep, bored', r8: 'Ignored the W/4H vs D/1H conflict' }, 'Forced it. No sweep, no plan.'],
     [8, 9, 15, 'EURUSD', 'sell', 1, 1.0488, 1.0508, 1.0428, 'win', 'London', {}, 'Clean Judas swing into premium.'],
-    [6, 16, 50, 'USDJPY', 'buy', 1, 148.2, 147.9, 149.1, 'be', 'London + New York', { r7: 'Skipped the news check, minutes release was 20 min away' }, 'Moved to break-even before the release.'],
+    [6, 16, 50, 'USDJPY', 'buy', 1, 148.2, 147.9, 149.1, 'be', 'London + New York', { r6: 'Entered before the FVG retracement' }, 'Moved to break-even before the release.'],
     [5, 10, 20, 'XAUUSD', 'sell', 1, 2041, 2047, 2023, 'win', 'London', {}, 'Weekly high rejection, FVG entry.'],
-    [3, 17, 45, 'NAS100', 'buy', 1.5, 16120, 16090, 16180, 'loss', 'New York', { r6: 'Only 1:2 but I wanted the trade', r8: 'FOMO, chased the move' }, 'Oversized and under-planned.'],
+    [3, 17, 45, 'NAS100', 'buy', 1.5, 16120, 16090, 16180, 'loss', 'New York', { r7: 'Only 1:2 but I wanted the trade', r8: 'Took it with W/4H and D/1H in conflict' }, 'Oversized and under-planned.'],
     [2, 9, 40, 'GBPUSD', 'buy', 1, 1.271, 1.269, 1.277, 'win', 'London', {}, 'Textbook sweep and MSS.'],
     [1, 15, 10, 'EURUSD', 'sell', 1, 1.0555, 1.0575, 1.0495, 'loss', 'London + New York', {}, 'Followed the plan, took the loss.'],
     [0, 0, 0, 'USDJPY', 'sell', 1, 147.6, 147.9, 146.7, null, sessLabel(), {}, 'Open position. Draw is the Asian low.']
@@ -113,12 +111,14 @@ function seed() {
     const checks = T.map((x, i) => br[x.id]
       ? { id: x.id, label: x.label, must: x.must, s: 'broken', reason: br[x.id] }
       : { id: x.id, label: x.label, must: x.must, s: x.must || (i + n) % 2 === 0 ? 'pass' : 'skip', reason: '' });
-    return { id: 's' + n, ts: d.getTime(), pair, dir, risk, entry: e, sl: s, tp: t, rr, sess, res, note, shot: '', tpl: 'ICT / MMXM Starter', checks, sample: true };
+    return { id: 's' + n, ts: d.getTime(), pair, dir, risk, entry: e, sl: s, tp: t, rr, sess, res, note, shot: '', tpl: STARTER().name, checks, sample: true };
   });
 }
-const fresh = () => ({ v: 1, tpl: [STARTER(), BASIC()], active: 'ict', cfg: { maxRisk: 1, defRisk: 1, maxTrades: 3, maxDaily: 3, minRR: 3 }, plan: 'free', cloud: false, trades: seed(), draft: null, launch: {} });
+const fresh = () => ({ v: 1, tpl: [STARTER(), BASIC()], active: 'ict', cfg: { maxRisk: 1, defRisk: 1, maxTrades: 3, maxDaily: 3, minRR: 2.5 }, plan: 'free', cloud: false, trades: seed(), draft: null, launch: {} });
 let S = fresh();
 try { const raw = localStorage.getItem(KEY); if (raw) { const o = JSON.parse(raw); S = Object.assign(fresh(), o); S.cfg = Object.assign(fresh().cfg, o.cfg || {}); } } catch (e) { storeOK = false; }
+/* one-time update to the personal ICT FX checklist */
+if (S.rv !== 2) { const i = S.tpl.findIndex(t => t.id === 'ict'), st = STARTER(); if (i >= 0) S.tpl[i] = st; else S.tpl.unshift(st); S.cfg.minRR = 2.5; S.rv = 2; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { storeOK = false; } }
 const tplById = id => S.tpl.find(t => t.id === id) || S.tpl[0];
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -493,7 +493,7 @@ function vRules() {
     h('div', { class: 'list' }, tpl.rules.length ? tpl.rules.map(ruleCard) : h('div', { class: 'card' }, h('p', { class: 'mute-t' }, 'No rules yet. Add your first one below.'))),
     h('section', { class: 'card' }, h('span', { class: 'eyebrow' }, 'Add a rule'), nl, nh,
       h('div', { class: 'row between' }, h('div', { class: 'row' }, nsw, h('span', { class: 'mono', style: 'font-size:12px;color:var(--mute)' }, 'Mandatory')), h('button', { class: 'btn sm primary', onclick: addRule }, icon('plus'), 'Add rule'))),
-    h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: e => { if (e.target.dataset.c !== '1') { e.target.dataset.c = '1'; e.target.textContent = 'Tap again to restore starter'; setTimeout(() => { e.target.dataset.c = ''; e.target.textContent = 'Restore ICT / MMXM starter'; }, 3000); return; } const s = STARTER(), i = S.tpl.findIndex(t => t.id === 'ict'); if (i >= 0) S.tpl[i] = s; else S.tpl.unshift(s); S.active = 'ict'; save(); render(true); toast('Starter template restored'); } }, 'Restore ICT / MMXM starter'),
+    h('button', { class: 'btn sm', style: 'align-self:flex-start', onclick: e => { if (e.target.dataset.c !== '1') { e.target.dataset.c = '1'; e.target.textContent = 'Tap again to restore'; setTimeout(() => { e.target.dataset.c = ''; e.target.textContent = 'Restore ICT FX checklist'; }, 3000); return; } const s = STARTER(), i = S.tpl.findIndex(t => t.id === 'ict'); if (i >= 0) S.tpl[i] = s; else S.tpl.unshift(s); S.active = 'ict'; save(); render(true); toast('Starter template restored'); } }, 'Restore ICT FX checklist'),
     foot()
   ];
 }
